@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<style>body{background-color:white;}</style>
+<link href="D3_Annual_Deaths_Dashboard_files/htmltools-fill-0.5.9/fill.css" rel="stylesheet" />
+<script src="D3_Annual_Deaths_Dashboard_files/htmlwidgets-1.6.4/htmlwidgets.js"></script>
+<script src="D3_Annual_Deaths_Dashboard_files/plotly-binding-4.12.1/plotly.js"></script>
+<script src="D3_Annual_Deaths_Dashboard_files/typedarray-0.1/typedarray.min.js"></script>
+<script src="D3_Annual_Deaths_Dashboard_files/jquery-3.5.1/jquery.min.js"></script>
+<link href="D3_Annual_Deaths_Dashboard_files/crosstalk-1.2.2/css/crosstalk.min.css" rel="stylesheet" />
+<script src="D3_Annual_Deaths_Dashboard_files/crosstalk-1.2.2/js/crosstalk.min.js"></script>
+<link href="D3_Annual_Deaths_Dashboard_files/plotly-htmlwidgets-css-2.25.2/plotly-htmlwidgets.css" rel="stylesheet" />
+<script src="D3_Annual_Deaths_Dashboard_files/plotly-main-2.25.2/plotly-latest.min.js"></script>
+  <style>
+
+        body {
+          font-family: Arial, sans-serif;
+          background: #F4F7FB;
+          margin: 0;
+          padding: 20px;
+        }
+
+        .dashboard-title {
+          text-align: center;
+          color: #1A202C;
+          margin-bottom: 25px;
+        }
+
+        .filter-container {
+          background: white;
+          padding: 25px;
+          border-radius: 12px;
+          margin-bottom: 25px;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .filter-title {
+          font-size: 18px;
+          font-weight: bold;
+          margin-bottom: 15px;
+          color: #1A202C;
+        }
+
+        .year-label {
+          text-align: center;
+          font-size: 16px;
+          font-weight: bold;
+          color: #2563EB;
+          margin-bottom: 15px;
+        }
+
+        .slider-wrapper {
+          position: relative;
+          height: 35px;
+          margin: 10px 10px 0;
+        }
+
+        .slider-wrapper input {
+          position: absolute;
+          width: 100%;
+          left: 0;
+          top: 0;
+          margin: 0;
+          pointer-events: none;
+          appearance: none;
+          background: transparent;
+        }
+
+        .slider-wrapper input::-webkit-slider-runnable-track {
+          height: 6px;
+          background: #D1D5DB;
+          border-radius: 5px;
+        }
+
+        .slider-wrapper input::-moz-range-track {
+          height: 6px;
+          background: #D1D5DB;
+          border-radius: 5px;
+        }
+
+        .slider-wrapper input::-webkit-slider-thumb {
+          pointer-events: auto;
+          appearance: none;
+          width: 18px;
+          height: 18px;
+          margin-top: -6px;
+          border-radius: 50%;
+          background: #2563EB;
+          cursor: pointer;
+        }
+
+        .slider-wrapper input::-moz-range-thumb {
+          pointer-events: auto;
+          width: 18px;
+          height: 18px;
+          border: none;
+          border-radius: 50%;
+          background: #2563EB;
+          cursor: pointer;
+        }
+
+        .slider-wrapper #year-min {
+          z-index: 3;
+        }
+
+        .slider-wrapper #year-max {
+          z-index: 2;
+        }
+
+        .chart-container {
+          background: white;
+          padding: 15px;
+          border-radius: 12px;
+          margin-bottom: 25px;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .chart-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+        }
+
+        @media (max-width: 850px) {
+          .chart-row {
+            grid-template-columns: 1fr;
+          }
+        }
+
+      </style>
+  <script>
+
+        // ==================================
+        // GLOBAL CHART STORAGE
+        // ==================================
+
+        window.D3Charts = window.D3Charts || {};
+
+
+        // ==================================
+        // D3-Q1: DYNAMIC TOP FIVE
+        // ==================================
+
+        window.updateTopFiveChart = function(gd, minYear, maxYear) {
+
+          const original = gd._d3OriginalData[0];
+
+          const records = original.customdata
+            .map((year, index) => ({
+              year: Number(year),
+              deaths: Number(original.y[index])
+            }))
+            .filter(item =>
+              item.year >= minYear &&
+              item.year <= maxYear
+            );
+
+          const topFive = records
+            .sort((a, b) => b.deaths - a.deaths)
+            .slice(0, 5);
+
+          topFive.sort((a, b) => a.year - b.year);
+
+          if (topFive.length === 0) return;
+
+          const highest = Math.max(
+            ...topFive.map(item => item.deaths)
+          );
+
+          const years = topFive.map(item => String(item.year));
+          const deaths = topFive.map(item => item.deaths);
+
+          const colors = topFive.map(item =>
+            item.deaths === highest ? '#D64550' : '#B0BEC5'
+          );
+
+          const hoverTexts = topFive.map(item =>
+            'Year: ' + item.year +
+            '<br>Number of Deaths: ' +
+            item.deaths.toLocaleString() +
+            (item.deaths === highest
+              ? '<br>Highest annual deaths'
+              : '')
+          );
+
+          const data = [{
+            ...original,
+            x: years,
+            y: deaths,
+            marker: {
+              ...original.marker,
+              color: colors
+            },
+            hovertext: hoverTexts,
+            hoverinfo: 'text'
+          }];
+
+          const layout = {
+            ...gd._d3OriginalLayout,
+            yaxis: {
+              ...gd._d3OriginalLayout.yaxis,
+              range: [0, highest * 1.15]
+            }
+          };
+
+          Plotly.react(gd, data, layout);
+
+        };
+
+
+        // ==================================
+        // D3-Q2: UPDATE LINE CHART
+        // ==================================
+
+        window.updateLineChart = function(gd, minYear, maxYear) {
+
+          const original = gd._d3OriginalData[0];
+
+          const indexes = original.x
+            .map((year, index) => index)
+            .filter(index =>
+              Number(original.x[index]) >= minYear &&
+              Number(original.x[index]) <= maxYear
+            );
+
+          const data = [{
+            ...original,
+            x: indexes.map(i => original.x[i]),
+            y: indexes.map(i => original.y[i])
+          }];
+
+          Plotly.react(
+            gd,
+            data,
+            gd._d3OriginalLayout
+          );
+
+        };
+
+
+        // ==================================
+        // D3-Q3: UPDATE AREA CHART
+        // ==================================
+
+        window.updateAreaChart = function(gd, minYear, maxYear) {
+
+          const original = gd._d3OriginalData[0];
+
+          const indexes = original.x
+            .map((year, index) => index)
+            .filter(index =>
+              Number(original.x[index]) >= minYear &&
+              Number(original.x[index]) <= maxYear
+            );
+
+          const data = [{
+            ...original,
+            x: indexes.map(i => original.x[i]),
+            y: indexes.map(i => original.y[i])
+          }];
+
+          Plotly.react(
+            gd,
+            data,
+            gd._d3OriginalLayout
+          );
+
+        };
+
+
+        // ==================================
+        // D3-Q4: UPDATE HISTOGRAM
+        // ==================================
+
+        window.updateHistogram = function(gd, minYear, maxYear) {
+
+          const original = gd._d3OriginalData[0];
+
+          const years = original.customdata || [];
+
+          const indexes = years
+            .map((year, index) => index)
+            .filter(index =>
+              Number(years[index]) >= minYear &&
+              Number(years[index]) <= maxYear
+            );
+
+          const data = [{
+            ...original,
+            x: indexes.map(i => original.x[i]),
+            customdata: indexes.map(i => years[i])
+          }];
+
+          Plotly.react(
+            gd,
+            data,
+            gd._d3OriginalLayout
+          );
+
+        };
+
+
+        // ==================================
+        // D3-Q5: UPDATE SCATTER + REGRESSION
+        // ==================================
+
+        window.updateScatterChart = function(gd, minYear, maxYear) {
+
+          const original = gd._d3OriginalData;
+
+          const scatter = original[0];
+
+          const years = scatter.customdata || [];
+
+          const indexes = years
+            .map((year, index) => index)
+            .filter(index =>
+              Number(years[index]) >= minYear &&
+              Number(years[index]) <= maxYear
+            );
+
+          const selectedDeaths = indexes.map(i => scatter.x[i]);
+          const selectedRates = indexes.map(i => scatter.y[i]);
+
+          const selectedYears = indexes.map(i => years[i]);
+
+          const data = [{
+            ...scatter,
+            x: selectedDeaths,
+            y: selectedRates,
+            customdata: selectedYears
+          }];
+
+          if (indexes.length >= 2) {
+
+            const n = selectedDeaths.length;
+
+            const meanX = selectedDeaths.reduce(
+              (a, b) => a + b, 0
+            ) / n;
+
+            const meanY = selectedRates.reduce(
+              (a, b) => a + b, 0
+            ) / n;
+
+            let numerator = 0;
+            let denominator = 0;
+
+            for (let i = 0; i < n; i++) {
+              numerator +=
+                (selectedDeaths[i] - meanX) *
+                (selectedRates[i] - meanY);
+
+              denominator +=
+                Math.pow(selectedDeaths[i] - meanX, 2);
+            }
+
+            const slope = denominator === 0
+              ? 0
+              : numerator / denominator;
+
+            const intercept = meanY - slope * meanX;
+
+            const minX = Math.min(...selectedDeaths);
+            const maxX = Math.max(...selectedDeaths);
+
+            const lineX = [minX, maxX];
+
+            const lineY = lineX.map(x =>
+              intercept + slope * x
+            );
+
+            data.push({
+              ...original[1],
+              x: lineX,
+              y: lineY
+            });
+
+            let correlation = 0;
+
+            const denominatorY = Math.sqrt(
+              selectedDeaths.reduce(
+                (sum, x) => sum + Math.pow(x - meanX, 2),
+                0
+              ) *
+              selectedRates.reduce(
+                (sum, y) => sum + Math.pow(y - meanY, 2),
+                0
+              )
+            );
+
+            if (denominatorY !== 0) {
+              correlation = numerator / denominatorY;
+            }
+
+            const layout = {
+              ...gd._d3OriginalLayout,
+              title: {
+                ...gd._d3OriginalLayout.title,
+                text: gd._d3OriginalTitle.replace(
+                  /r = [-0-9.]+/,
+                  'r = ' + correlation.toFixed(2)
+                )
+              }
+            };
+
+            Plotly.react(gd, data, layout);
+
+          } else {
+
+            data.push({
+              ...original[1],
+              x: [],
+              y: []
+            });
+
+            Plotly.react(
+              gd,
+              data,
+              gd._d3OriginalLayout
+            );
+
+          }
+
+        };
+
+
+        // ==================================
+        // YEAR RANGE SLIDER EVENT
+        // ==================================
+
+        document.addEventListener('input', function(event) {
+
+          if (
+            event.target.id !== 'year-min' &&
+            event.target.id !== 'year-max'
+          ) {
+            return;
+          }
+
+          const minSlider = document.getElementById('year-min');
+          const maxSlider = document.getElementById('year-max');
+
+          let minYear = Number(minSlider.value);
+          let maxYear = Number(maxSlider.value);
+
+          if (minYear > maxYear) {
+
+            if (event.target.id === 'year-min') {
+              minSlider.value = maxYear;
+              minYear = maxYear;
+            } else {
+              maxSlider.value = minYear;
+              maxYear = minYear;
+            }
+
+          }
+
+          document.getElementById('year-range-label').textContent =
+            minYear + ' - ' + maxYear;
+
+          const charts = window.D3Charts;
+
+          if (charts.chart1) {
+            window.updateTopFiveChart(
+              charts.chart1, minYear, maxYear
+            );
+          }
+
+          if (charts.chart2) {
+            window.updateLineChart(
+              charts.chart2, minYear, maxYear
+            );
+          }
+
+          if (charts.chart3) {
+            window.updateAreaChart(
+              charts.chart3, minYear, maxYear
+            );
+          }
+
+          if (charts.chart4) {
+            window.updateHistogram(
+              charts.chart4, minYear, maxYear
+            );
+          }
+
+          if (charts.chart5) {
+            window.updateScatterChart(
+              charts.chart5, minYear, maxYear
+            );
+          }
+
+        });
+
+      </script>
+</head>
+<body>
+<h1 class="dashboard-title">Annual Deaths in Malaysia</h1>
+<p style="text-align:center; color:#64748B; margin-bottom:30px;">Interactive Data Visualization Dashboard</p>
+<div class="filter-container">
+  <div class="filter-title">Select Year Range</div>
+  <div id="year-range-label" class="year-label">2000 - 2025</div>
+  <div class="slider-wrapper">
+    <input id="year-min" type="range" min="2000" max="2025" value="2000" step="1"/>
+    <input id="year-max" type="range" min="2000" max="2025" value="2025" step="1"/>
+  </div>
+</div>
+<div class="chart-container">
+  <div class="plotly html-widget html-fill-item" id="htmlwidget-68df16c676b2503df643" style="width:100%;height:400px;"></div>
+  <script type="application/json" data-for="htmlwidget-68df16c676b2503df643">{"x":{"visdat":{"388069e411e":["function () ","plotlyVisDat"]},"cur_data":"388069e411e","attrs":{"388069e411e":{"x":{},"y":{},"customdata":{},"marker":{"color":"#B0BEC5"},"hoverinfo":"skip","alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"bar"}},"layout":{"margin":{"b":70,"l":80,"t":100,"r":30},"title":{"text":"Top 5 Years with Highest Annual Deaths<br><sup>D3-Q1: Which five years recorded the highest number of deaths?<\/sup>","font":{"size":18,"color":"#1A202C"},"x":0.5,"xanchor":"center"},"xaxis":{"domain":[0,1],"automargin":true,"title":"","showgrid":false,"type":"category","categoryorder":"array","categoryarray":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025"]},"yaxis":{"domain":[0,1],"automargin":true,"title":"Number of Deaths","rangemode":"tozero","tickformat":",","gridcolor":"#E2E8F0"},"plot_bgcolor":"white","paper_bgcolor":"white","showlegend":false,"hovermode":"closest"},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025"],"y":[100707,104531,110367,112744,113192,115436,117778,120670,127098,131328,136109,140833,143461,147960,153186,159097,164007,169103,172946,175725,167181,224931,206780,196965,198992,199807],"customdata":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"marker":{"color":"#B0BEC5","line":{"color":"rgba(31,119,180,1)"}},"hoverinfo":["skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip"],"type":"bar","error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":{"render":[{"code":"\n      function(el, x) {\n\n        window.D3Charts = window.D3Charts || {};\n\n        el._d3OriginalData = JSON.parse(\n          JSON.stringify(el.data)\n        );\n\n        el._d3OriginalLayout = JSON.parse(\n          JSON.stringify(el.layout)\n        );\n\n        el._d3OriginalTitle = el.layout.title.text;\n\n        window.D3Charts['chart1'] = el;\n\n        if ('chart1' === 'chart1') {\n          window.updateTopFiveChart(el, 2000, 2025);\n        }\n\n      }\n    ","data":null}]}}</script>
+</div>
+<div class="chart-row">
+  <div class="chart-container">
+    <div class="plotly html-widget html-fill-item" id="htmlwidget-2588e6b3e1361bf820d3" style="width:100%;height:400px;"></div>
+    <script type="application/json" data-for="htmlwidget-2588e6b3e1361bf820d3">{"x":{"visdat":{"38802b8e1517":["function () ","plotlyVisDat"]},"cur_data":"38802b8e1517","attrs":{"38802b8e1517":{"x":{},"y":{},"mode":"lines+markers","line":{"color":"#2563EB","width":3},"marker":{"color":"#1D4ED8","size":8},"hovertemplate":"Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"}},"layout":{"margin":{"b":70,"l":80,"t":100,"r":30},"title":{"text":"Annual Deaths Increased Sharply in 2021<br><sup>D3-Q2: How did annual deaths change from 2000 to 2025?<\/sup>","font":{"size":18,"color":"#1A202C"},"x":0.5,"xanchor":"center"},"xaxis":{"domain":[0,1],"automargin":true,"title":"Year","tickangle":0,"dtick":2},"yaxis":{"domain":[0,1],"automargin":true,"title":"Number of Deaths","rangemode":"tozero","tickformat":",","gridcolor":"#E2E8F0"},"plot_bgcolor":"white","paper_bgcolor":"white","showlegend":false,"hovermode":"closest"},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"y":[100707,104531,110367,112744,113192,115436,117778,120670,127098,131328,136109,140833,143461,147960,153186,159097,164007,169103,172946,175725,167181,224931,206780,196965,198992,199807],"mode":"lines+markers","line":{"color":"#2563EB","width":3},"marker":{"color":"#1D4ED8","size":8,"line":{"color":"rgba(31,119,180,1)"}},"hovertemplate":["Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>","Year: %{x} <br>Annual Deaths: %{y:,.0f} <extra><\/extra>"],"type":"scatter","error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":{"render":[{"code":"\n      function(el, x) {\n\n        window.D3Charts = window.D3Charts || {};\n\n        el._d3OriginalData = JSON.parse(\n          JSON.stringify(el.data)\n        );\n\n        el._d3OriginalLayout = JSON.parse(\n          JSON.stringify(el.layout)\n        );\n\n        el._d3OriginalTitle = el.layout.title.text;\n\n        window.D3Charts['chart2'] = el;\n\n        if ('chart2' === 'chart1') {\n          window.updateTopFiveChart(el, 2000, 2025);\n        }\n\n      }\n    ","data":null}]}}</script>
+  </div>
+  <div class="chart-container">
+    <div class="plotly html-widget html-fill-item" id="htmlwidget-1b220e298a23839b69f3" style="width:100%;height:400px;"></div>
+    <script type="application/json" data-for="htmlwidget-1b220e298a23839b69f3">{"x":{"visdat":{"3880325c4f9b":["function () ","plotlyVisDat"]},"cur_data":"3880325c4f9b","attrs":{"3880325c4f9b":{"x":{},"y":{},"mode":"lines+markers","fill":"tozeroy","fillcolor":"rgba(70,130,180,0.35)","line":{"color":"steelblue","width":2},"marker":{"color":"darkblue","size":7},"hovertemplate":"Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"}},"layout":{"margin":{"b":70,"l":80,"t":100,"r":30},"title":{"text":"Crude Death Rate Peaked at 6.9 in 2021<br><sup>D3-Q3: How did the crude death rate vary from 2000 to 2025?<\/sup>","font":{"size":18,"color":"#1A202C"},"x":0.5,"xanchor":"center"},"xaxis":{"domain":[0,1],"automargin":true,"title":"Year","tickangle":0,"dtick":2},"yaxis":{"domain":[0,1],"automargin":true,"title":"Crude Death Rate","rangemode":"tozero","gridcolor":"#E2E8F0"},"plot_bgcolor":"white","paper_bgcolor":"white","showlegend":false,"hovermode":"closest"},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"fillcolor":"rgba(70,130,180,0.35)","x":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"y":[4.2999999999999998,4.2999999999999998,4.5,4.5,4.4000000000000004,4.4000000000000004,4.4000000000000004,4.5,4.5999999999999996,4.7000000000000002,5,4.7999999999999998,4.9000000000000004,4.9000000000000004,5,5.0999999999999996,5.2000000000000002,5.2999999999999998,5.2999999999999998,5.4000000000000004,5.2000000000000002,6.9000000000000004,6.2999999999999998,5.9000000000000004,5.7999999999999998,5.7999999999999998],"mode":"lines+markers","fill":"tozeroy","line":{"color":"steelblue","width":2},"marker":{"color":"darkblue","size":7,"line":{"color":"rgba(31,119,180,1)"}},"hovertemplate":["Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{x} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>"],"type":"scatter","name":"rgba(70,130,180,0.35)","error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":{"render":[{"code":"\n      function(el, x) {\n\n        window.D3Charts = window.D3Charts || {};\n\n        el._d3OriginalData = JSON.parse(\n          JSON.stringify(el.data)\n        );\n\n        el._d3OriginalLayout = JSON.parse(\n          JSON.stringify(el.layout)\n        );\n\n        el._d3OriginalTitle = el.layout.title.text;\n\n        window.D3Charts['chart3'] = el;\n\n        if ('chart3' === 'chart1') {\n          window.updateTopFiveChart(el, 2000, 2025);\n        }\n\n      }\n    ","data":null}]}}</script>
+  </div>
+</div>
+<div class="chart-row">
+  <div class="chart-container">
+    <div class="plotly html-widget html-fill-item" id="htmlwidget-83fb6d9404a5ae991f9a" style="width:100%;height:400px;"></div>
+    <script type="application/json" data-for="htmlwidget-83fb6d9404a5ae991f9a">{"x":{"visdat":{"388050a85b56":["function () ","plotlyVisDat"]},"cur_data":"388050a85b56","attrs":{"388050a85b56":{"x":{},"customdata":{},"xbins":{"start":100000,"end":235000,"size":15000},"marker":{"color":"#60A5FA","line":{"color":"#2563EB","width":1}},"hovertemplate":"Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"histogram"}},"layout":{"margin":{"b":70,"l":80,"t":100,"r":30},"title":{"text":"Distribution of Annual Deaths in Malaysia<br><sup>D3-Q4: What is the distribution of annual deaths throughout the study period?<\/sup>","font":{"size":18,"color":"#1A202C"},"x":0.5,"xanchor":"center"},"xaxis":{"domain":[0,1],"automargin":true,"title":"Number of Deaths","tickformat":","},"yaxis":{"domain":[0,1],"automargin":true,"title":"Frequency","rangemode":"tozero","dtick":1,"gridcolor":"#E2E8F0"},"plot_bgcolor":"white","paper_bgcolor":"white","showlegend":false,"hovermode":"closest"},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[100707,104531,110367,112744,113192,115436,117778,120670,127098,131328,136109,140833,143461,147960,153186,159097,164007,169103,172946,175725,167181,224931,206780,196965,198992,199807],"customdata":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"xbins":{"start":100000,"end":235000,"size":15000},"marker":{"color":"#60A5FA","line":{"color":"#2563EB","width":1}},"hovertemplate":["Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>","Annual Deaths: %{x:,.0f} <br>Frequency: %{y} <extra><\/extra>"],"type":"histogram","error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":{"render":[{"code":"\n      function(el, x) {\n\n        window.D3Charts = window.D3Charts || {};\n\n        el._d3OriginalData = JSON.parse(\n          JSON.stringify(el.data)\n        );\n\n        el._d3OriginalLayout = JSON.parse(\n          JSON.stringify(el.layout)\n        );\n\n        el._d3OriginalTitle = el.layout.title.text;\n\n        window.D3Charts['chart4'] = el;\n\n        if ('chart4' === 'chart1') {\n          window.updateTopFiveChart(el, 2000, 2025);\n        }\n\n      }\n    ","data":null}]}}</script>
+  </div>
+  <div class="chart-container">
+    <div class="plotly html-widget html-fill-item" id="htmlwidget-f106bcbe75f92ea432ad" style="width:100%;height:400px;"></div>
+    <script type="application/json" data-for="htmlwidget-f106bcbe75f92ea432ad">{"x":{"visdat":{"38809396f80":["function () ","plotlyVisDat"]},"cur_data":"38809396f80","attrs":{"38809396f80":{"x":{},"y":{},"customdata":{},"mode":"markers","marker":{"color":"#2563EB","size":10,"opacity":0.80000000000000004},"hovertemplate":"Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"},"38809396f80.1":{"x":[100707,101961.78787878787,103216.57575757576,104471.36363636363,105726.15151515152,106980.93939393939,108235.72727272726,109490.51515151515,110745.30303030302,112000.09090909091,113254.87878787878,114509.66666666667,115764.45454545454,117019.24242424243,118274.0303030303,119528.81818181818,120783.60606060606,122038.39393939394,123293.18181818182,124547.9696969697,125802.75757575757,127057.54545454546,128312.33333333333,129567.12121212122,130821.90909090909,132076.69696969696,133331.48484848486,134586.27272727274,135841.06060606061,137095.84848484848,138350.63636363635,139605.42424242425,140860.21212121213,142115,143369.78787878787,144624.57575757575,145879.36363636365,147134.15151515152,148388.93939393939,149643.72727272726,150898.51515151514,152153.30303030304,153408.09090909091,154662.87878787878,155917.66666666666,157172.45454545453,158427.24242424243,159682.0303030303,160936.81818181818,162191.60606060605,163446.39393939392,164701.18181818182,165955.9696969697,167210.75757575757,168465.54545454547,169720.33333333331,170975.12121212122,172229.90909090909,173484.69696969696,174739.48484848486,175994.27272727271,177249.06060606061,178503.84848484848,179758.63636363635,181013.42424242425,182268.2121212121,183523,184777.78787878787,186032.57575757575,187287.36363636365,188542.15151515152,189796.93939393939,191051.72727272726,192306.51515151514,193561.30303030304,194816.09090909091,196070.87878787878,197325.66666666666,198580.45454545453,199835.24242424243,201090.0303030303,202344.81818181818,203599.60606060608,204854.39393939392,206109.18181818182,207363.9696969697,208618.75757575757,209873.54545454547,211128.33333333331,212383.12121212122,213637.90909090909,214892.69696969696,216147.48484848486,217402.27272727271,218657.06060606061,219911.84848484848,221166.63636363635,222421.42424242425,223676.2121212121,224931],"y":[4.1508019580344317,4.1735951235579636,4.1963882890814954,4.2191814546050264,4.2419746201285573,4.2647677856520891,4.287560951175621,4.3103541166991519,4.3331472822226829,4.3559404477462156,4.3787336132697465,4.4015267787932775,4.4243199443168093,4.4471131098403411,4.4699062753638721,4.4926994408874039,4.5154926064109357,4.5382857719344667,4.5610789374579985,4.5838721029815295,4.6066652685050613,4.6294584340285923,4.6522515995521241,4.6750447650756559,4.6978379305991869,4.7206310961227178,4.7434242616462505,4.7662174271697815,4.7890105926933124,4.8118037582168443,4.8345969237403761,4.857390089263907,4.8801832547874389,4.9029764203109707,4.9257695858345016,4.9485627513580326,4.9713559168815653,4.9941490824050963,5.0169422479286272,5.0397354134521581,5.06252857897569,5.0853217444992218,5.1081149100227528,5.1309080755462846,5.1537012410698164,5.1764944065933474,5.1992875721168792,5.222080737640411,5.244873903163942,5.2676670686874729,5.2904602342110048,5.3132533997345366,5.3360465652580675,5.3588397307815994,5.3816328963051312,5.4044260618286621,5.427219227352194,5.4500123928757258,5.4728055583992568,5.4955987239227886,5.5183918894463186,5.5411850549698514,5.5639782204933823,5.5867713860169133,5.609564551540446,5.6323577170639769,5.6551508825875079,5.6779440481110397,5.7007372136345715,5.7235303791581025,5.7463235446816343,5.7691167102051661,5.7919098757286971,5.814703041252228,5.8374962067757608,5.8602893722992917,5.8830825378228226,5.9058757033463536,5.9286688688698854,5.9514620343934173,5.9742551999169482,5.99704836544048,6.0198415309640119,6.0426346964875428,6.0654278620110746,6.0882210275346065,6.1110141930581374,6.1338073585816693,6.1566005241052002,6.179393689628732,6.202186855152263,6.2249800206757948,6.2477731861993266,6.2705663517228576,6.2933595172463894,6.3161526827699213,6.3389458482934522,6.361739013816984,6.384532179340515,6.4073253448640468],"type":"scatter","mode":"lines","line":{"color":"#D64550","width":2},"hoverinfo":"skip","showlegend":false,"inherit":false}},"layout":{"margin":{"b":70,"l":80,"t":100,"r":30},"title":{"text":"Annual Deaths and Crude Death Rate<br><sup>D3-Q5: Relationship between annual deaths and crude death rate","font":{"size":18,"color":"#1A202C"},"x":0.5,"xanchor":"center"},"xaxis":{"domain":[0,1],"automargin":true,"title":"Number of Deaths","tickformat":","},"yaxis":{"domain":[0,1],"automargin":true,"title":"Crude Death Rate","range":[0,7],"tickvals":[0,4,4.5,5,5.5,6,6.5,7],"gridcolor":"#E2E8F0"},"plot_bgcolor":"white","paper_bgcolor":"white","showlegend":false,"hovermode":"closest"},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[100707,104531,110367,112744,113192,115436,117778,120670,127098,131328,136109,140833,143461,147960,153186,159097,164007,169103,172946,175725,167181,224931,206780,196965,198992,199807],"y":[4.2999999999999998,4.2999999999999998,4.5,4.5,4.4000000000000004,4.4000000000000004,4.4000000000000004,4.5,4.5999999999999996,4.7000000000000002,5,4.7999999999999998,4.9000000000000004,4.9000000000000004,5,5.0999999999999996,5.2000000000000002,5.2999999999999998,5.2999999999999998,5.4000000000000004,5.2000000000000002,6.9000000000000004,6.2999999999999998,5.9000000000000004,5.7999999999999998,5.7999999999999998],"customdata":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"mode":"markers","marker":{"color":"#2563EB","size":10,"opacity":0.80000000000000004,"line":{"color":"rgba(31,119,180,1)"}},"hovertemplate":["Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>","Year: %{customdata} <br>Annual Deaths: %{x:,.0f} <br>Crude Death Rate: %{y:.2f} <extra><\/extra>"],"type":"scatter","error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"line":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[100707,101961.78787878787,103216.57575757576,104471.36363636363,105726.15151515152,106980.93939393939,108235.72727272726,109490.51515151515,110745.30303030302,112000.09090909091,113254.87878787878,114509.66666666667,115764.45454545454,117019.24242424243,118274.0303030303,119528.81818181818,120783.60606060606,122038.39393939394,123293.18181818182,124547.9696969697,125802.75757575757,127057.54545454546,128312.33333333333,129567.12121212122,130821.90909090909,132076.69696969696,133331.48484848486,134586.27272727274,135841.06060606061,137095.84848484848,138350.63636363635,139605.42424242425,140860.21212121213,142115,143369.78787878787,144624.57575757575,145879.36363636365,147134.15151515152,148388.93939393939,149643.72727272726,150898.51515151514,152153.30303030304,153408.09090909091,154662.87878787878,155917.66666666666,157172.45454545453,158427.24242424243,159682.0303030303,160936.81818181818,162191.60606060605,163446.39393939392,164701.18181818182,165955.9696969697,167210.75757575757,168465.54545454547,169720.33333333331,170975.12121212122,172229.90909090909,173484.69696969696,174739.48484848486,175994.27272727271,177249.06060606061,178503.84848484848,179758.63636363635,181013.42424242425,182268.2121212121,183523,184777.78787878787,186032.57575757575,187287.36363636365,188542.15151515152,189796.93939393939,191051.72727272726,192306.51515151514,193561.30303030304,194816.09090909091,196070.87878787878,197325.66666666666,198580.45454545453,199835.24242424243,201090.0303030303,202344.81818181818,203599.60606060608,204854.39393939392,206109.18181818182,207363.9696969697,208618.75757575757,209873.54545454547,211128.33333333331,212383.12121212122,213637.90909090909,214892.69696969696,216147.48484848486,217402.27272727271,218657.06060606061,219911.84848484848,221166.63636363635,222421.42424242425,223676.2121212121,224931],"y":[4.1508019580344317,4.1735951235579636,4.1963882890814954,4.2191814546050264,4.2419746201285573,4.2647677856520891,4.287560951175621,4.3103541166991519,4.3331472822226829,4.3559404477462156,4.3787336132697465,4.4015267787932775,4.4243199443168093,4.4471131098403411,4.4699062753638721,4.4926994408874039,4.5154926064109357,4.5382857719344667,4.5610789374579985,4.5838721029815295,4.6066652685050613,4.6294584340285923,4.6522515995521241,4.6750447650756559,4.6978379305991869,4.7206310961227178,4.7434242616462505,4.7662174271697815,4.7890105926933124,4.8118037582168443,4.8345969237403761,4.857390089263907,4.8801832547874389,4.9029764203109707,4.9257695858345016,4.9485627513580326,4.9713559168815653,4.9941490824050963,5.0169422479286272,5.0397354134521581,5.06252857897569,5.0853217444992218,5.1081149100227528,5.1309080755462846,5.1537012410698164,5.1764944065933474,5.1992875721168792,5.222080737640411,5.244873903163942,5.2676670686874729,5.2904602342110048,5.3132533997345366,5.3360465652580675,5.3588397307815994,5.3816328963051312,5.4044260618286621,5.427219227352194,5.4500123928757258,5.4728055583992568,5.4955987239227886,5.5183918894463186,5.5411850549698514,5.5639782204933823,5.5867713860169133,5.609564551540446,5.6323577170639769,5.6551508825875079,5.6779440481110397,5.7007372136345715,5.7235303791581025,5.7463235446816343,5.7691167102051661,5.7919098757286971,5.814703041252228,5.8374962067757608,5.8602893722992917,5.8830825378228226,5.9058757033463536,5.9286688688698854,5.9514620343934173,5.9742551999169482,5.99704836544048,6.0198415309640119,6.0426346964875428,6.0654278620110746,6.0882210275346065,6.1110141930581374,6.1338073585816693,6.1566005241052002,6.179393689628732,6.202186855152263,6.2249800206757948,6.2477731861993266,6.2705663517228576,6.2933595172463894,6.3161526827699213,6.3389458482934522,6.361739013816984,6.384532179340515,6.4073253448640468],"type":"scatter","mode":"lines","line":{"color":"#D64550","width":2},"hoverinfo":["skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip"],"showlegend":false,"marker":{"color":"rgba(255,127,14,1)","line":{"color":"rgba(255,127,14,1)"}},"error_y":{"color":"rgba(255,127,14,1)"},"error_x":{"color":"rgba(255,127,14,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":{"render":[{"code":"\n      function(el, x) {\n\n        window.D3Charts = window.D3Charts || {};\n\n        el._d3OriginalData = JSON.parse(\n          JSON.stringify(el.data)\n        );\n\n        el._d3OriginalLayout = JSON.parse(\n          JSON.stringify(el.layout)\n        );\n\n        el._d3OriginalTitle = el.layout.title.text;\n\n        window.D3Charts['chart5'] = el;\n\n        if ('chart5' === 'chart1') {\n          window.updateTopFiveChart(el, 2000, 2025);\n        }\n\n      }\n    ","data":null}]}}</script>
+  </div>
+</div>
+</body>
+</html>
